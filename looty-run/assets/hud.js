@@ -29,7 +29,7 @@
     return item;
   });
   const controls = [
-    ['W A S D','移动／驾驶'],['Shift','冲刺'],['P','导航至警局 · E 入职／下班'],['Q','戴面具／执勤时鸣笛要求投降'],['Y / J','劫匪遇警：投降／出价 $250'],['警察','警情自动派发，沿蓝线到场，Q 喊停，靠近按 E 拘捕'],['出城','南部郡界按 E 解除身份，携带财物离开'],['按住 E','搜收银台／开库门／装现钞'],['E / G','73 号豪车 · 按住 E 取现，或按 G 接整车委托'],['按住 E','在交易所验车线停稳下车，交钥匙收款'],['按住 V','便利店内重新查看交班条'],['按住 R','金库加拿封签箱 · 触发五星'],['M','在雷达上标记／取消银行'],['E','后巷黑市柜台逐件估价 · S 出售 / K 留货'],['安全屋','平民开户后按 L 处理现钞；在储物区按 E 存取、查看明日需求或过夜'],
+    ['I','选择首个任务／结束引导'],['W A S D','移动／驾驶'],['Shift','冲刺'],['P','导航至警局 · E 入职／下班'],['Q','戴面具／执勤时鸣笛要求投降'],['Y / J','劫匪遇警：投降／出价 $250'],['警察','警情自动派发，沿蓝线到场，Q 喊停，靠近按 E 拘捕'],['出城','南部郡界按 E 解除身份，携带财物离开'],['按住 E','搜收银台／开库门／装现钞'],['E / G','73 号豪车 · 按住 E 取现，或按 G 接整车委托'],['按住 E','在交易所验车线停稳下车，交钥匙收款'],['按住 V','便利店内重新查看交班条'],['按住 R','金库加拿封签箱 · 触发五星'],['M','在雷达上标记／取消银行'],['E','后巷黑市柜台逐件估价 · S 出售 / K 留货'],['安全屋','平民开户后按 L 处理现钞；在储物区按 E 存取、查看明日需求或过夜'],
     ['G','上车／下车'],['空格','驾车漂移'],['1 / 2 / 3','撬棍 / 手枪 / 冲锋枪'],['鼠标左键','挥击、手枪单点或冲锋枪连发'],['右键','按住瞄准'],['补给','劫匪到后巷黑市柜台按 B 买弹；警员在配车车尾按 E 领取'],['R / X','换弹；金库封签箱旁用 X'],['警局 F','入职并接持械警情'],['单击画面后移动鼠标','旋转视角'],['滚轮','调整视距'],
     ['F','信号干扰器'],['B','查看买手限时订单与装备'],['T','切换光照；在安全屋过夜推进日期'],['Esc','暂停／继续']
   ];
@@ -101,6 +101,15 @@
     text(ui.clock,data.clock || '16:00');
     useIcon(ui['volume-icon'],data.muted ? 'mute' : 'sound');
     ui['mute-button'].setAttribute('aria-pressed',String(!!data.muted));
+    ui.jobs.hidden=!data.jobMenu;
+    ui.missions.hidden=!data.canPick&&!data.guided;
+    ui.missions.title=data.guided?'结束当前引导（I）':'选择任务（I）';
+    text(ui.missions.lastElementChild,data.guided?'结束引导':'任务');
+    const mark=data.marker;ui.waypoint.hidden=!mark;
+    if(mark){
+      ui.waypoint.style.left=(mark.x*100)+'%';ui.waypoint.style.top=(mark.y*100)+'%';
+      text(ui['way-arrow'],mark.arrow);text(ui['way-name'],mark.label+' · '+Math.round(data.distance)+' m');
+    }
     ui.objective.hidden = !data.objective;
     text(ui['obj-caption'],data.radioTitle||'当前目标');
     ui.objective.classList.toggle('radio-active',!!data.radioTitle);

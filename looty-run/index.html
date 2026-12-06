@@ -42,9 +42,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 <div class="lr-logo" aria-label="Looty Run">LOOTY<b>RUN</b></div>
 <div class="lr-sub">洛圣都大劫案</div>
 <div id="lr-identity" class="lr-status"><svg><use id="lr-identity-icon" href="#lr-i-user"/></svg><span id="lr-identity-label">平民 · 安全</span></div>
-<div id="lr-objective" class="lr-objective"><div class="lr-obj-caption"><svg><use href="#lr-i-target"/></svg><span id="lr-obj-caption">当前目标</span></div><span id="lr-obj-text" class="lr-obj-text"></span><span id="lr-obj-dist" class="lr-obj-dist"></span><div id="lr-radio-detail" hidden></div></div>
+<div id="lr-objective" class="lr-objective"><div class="lr-obj-caption"><svg><use href="#lr-i-target"/></svg><span id="lr-obj-caption">当前目标</span></div><span id="lr-obj-text" class="lr-obj-text"></span><span id="lr-obj-dist" class="lr-obj-dist"></span><div id="lr-radio-detail" hidden></div>
+<div id="lr-jobs" hidden><button data-lr-action="lesson-atm"><kbd>1</kbd><span><b>街头 ATM</b><small>取款、出城、存入账户</small></span></button><button data-lr-action="lesson-duty"><kbd>2</kbd><span><b>警局首班</b><small>接警、查扣证物、领薪</small></span></button><button data-lr-action="lesson-free"><kbd>3</kbd>自由探索</button></div></div>
 </div>
+<div id="lr-waypoint" hidden><span id="lr-way-arrow"></span><span id="lr-way-name"></span></div>
 <nav class="lr-topbar" aria-label="游戏快捷操作">
+<button id="lr-missions" data-lr-action="missions" title="选择任务／结束引导（I）"><kbd>I</kbd><span class="lr-button-label">任务</span></button>
 <button data-lr-action="station" title="导航至警局（P）"><kbd>P</kbd><span class="lr-button-label">警局值勤</span></button>
 <button id="lr-bank-pin" data-lr-action="bank" aria-pressed="false" title="标记／取消银行目的地（M）"><svg><use href="#lr-i-target"/></svg><span class="lr-button-label">银行</span><kbd>M</kbd></button>
 <button data-lr-action="time" title="切换时间（T）"><svg><use href="#lr-i-sun"/></svg><span id="lr-clock">16:00</span><kbd>T</kbd></button>
