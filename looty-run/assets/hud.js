@@ -102,6 +102,14 @@
     useIcon(ui['volume-icon'],data.muted ? 'mute' : 'sound');
     ui['mute-button'].setAttribute('aria-pressed',String(!!data.muted));
     ui.jobs.hidden=!data.jobMenu;
+    if(data.jobMenu){
+      const labels={atm:['街头 ATM','取款、出城、存入账户'],duty:['警局首班','接警、查扣证物、领薪'],
+        store:['接便利店任务','去 24/7 收银台，可选后仓营业款'],patrol:['继续巡逻','接一宗随机警情，到场处置后领薪']};
+      data.jobOptions.slice(0,2).forEach((kind,i)=>{
+        const button=ui.jobs.children[i];button.dataset.lrAction='lesson-'+kind;
+        text(button.querySelector('b'),labels[kind][0]);text(button.querySelector('small'),labels[kind][1]);
+      });
+    }
     ui.missions.hidden=!data.canPick&&!data.guided;
     ui.missions.title=data.guided?'结束当前引导（I）':'选择任务（I）';
     text(ui.missions.lastElementChild,data.guided?'结束引导':'任务');

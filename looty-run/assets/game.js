@@ -195,7 +195,7 @@ const lastKnown={x:P.x,z:P.z};
 function soundIncident(rad,level=1){lastNoise=time;if(officers.some(o=>o.active&&dist(o,P)<rad)||P.seen)markAlert(Math.max(level,P.stars));}
 function maskKey(){
   if(P.vehicle||P.transfer||mode!=='play')return;
-  if(!P.masked){if(visit.lesson==='duty')visit.lesson='free';P.masked=true;visit.role='criminal';recordVisit();startMaskClip();crowd.forEach(p=>{if(dist(p,P)<19&&clearLine(p,P))frighten(p,6);});if(vantage())markAlert(Math.max(1,P.stars));else hud.toast('1 撬棍 · 2 手枪 · 3 冲锋枪');}
+  if(!P.masked){if(['duty','patrol'].includes(visit.lesson))visit.lesson='free';P.masked=true;visit.role='criminal';recordVisit();startMaskClip();crowd.forEach(p=>{if(dist(p,P)<19&&clearLine(p,P))frighten(p,6);});if(vantage())markAlert(Math.max(1,P.stars));else hud.toast('1 撬棍 · 2 手枪 · 3 冲锋枪');}
   else hud.toast('本趟已是劫匪 · 从南部郡界出城可恢复平民身份');
 }
 function nearest(list,e,filter=()=>true){
@@ -1718,7 +1718,7 @@ function tickStorePosition(){
   if(storeJob.back)storeJob.entered=true;
 }
 function startStoreJob(){
-  endStoreJob();storeJob.active=true;storeJob.noteUntil=time+4.2;
+  endStoreJob();if(visit.lesson==='store')visit.tillTaken=true;storeJob.active=true;storeJob.noteUntil=time+4.2;
   audio.cue('till');hud.toast('交班条已收好 · 可直接撤离');
 }
 function binAvailable(t){
@@ -2439,7 +2439,7 @@ function fail(type){
   reserveClaim=false;
   const criminal=visit.role==='criminal';
   if(criminal){
-    cargo.length=0;P.cash=0;cashRolls=0;
+    cargo.length=0;P.cash=0;cashRolls=0;if(!visit.washing)visit.tillTaken=false;
     if(type==='WASTED'&&account.weapon!=='crowbar'){
       account.reserveAmmo[account.weapon]=0;account.magazines[account.weapon]=0;
       account.gear=account.gear.filter(g=>g!==account.weapon);P.weapon=account.weapon='crowbar';
@@ -3145,13 +3145,13 @@ function receiveCall(armedCall=false){
 }
 function startDuty(armedCall=false){
   if(visit.role!=='civilian')return;
-  if(visit.lesson==='atm'||armedCall&&visit.lesson==='duty')visit.lesson='free';
+  if(['atm','store'].includes(visit.lesson)||armedCall&&['duty','patrol'].includes(visit.lesson))visit.lesson='free';
   visit.role='police';guidePins=false;P.stars=P.arrest=0;visit.serviceRounds=visit.serviceReserve=guns.pistol.size;visit.trunkStock=48;setUniform();issueCar();receiveCall(armedCall);
 }
 function stopDuty(){
   if(visit.incident)finishIncident('escape');
   const receipts=visit.receipts,amount=receipts.reduce((sum,r)=>sum+r.pay,0);
-  if(visit.lesson==='duty'&&receipts.some(r=>r.owner==='evidence'))visit.lesson='completed';
+  if(payDeskReturn())completeJob(amount);
   visit.lastShift=receipts;visit.role='civilian';visit.receipts=[];visit.incident=null;clearCaseActor();
   visit.siren=false;account.bank+=amount;account.earned+=amount;
   setUniform();if(patrolCar){cars.splice(cars.indexOf(patrolCar),1);scene.remove(patrolCar.model.mesh);patrolCar=null;}
@@ -3238,7 +3238,7 @@ function clearVisit(){
 }
 function surrenderBag(){
   visit.lastStop={result:'surrender',cash:P.cash,items:cargo.map(p=>({...p})),fee:0};
-  cargo.length=0;P.cash=0;cashRolls=0;weighBag();clearVisit();
+  cargo.length=0;P.cash=0;cashRolls=0;if(!visit.washing)visit.tillTaken=false;weighBag();clearVisit();
   P.x=station.x;P.z=station.z;snapCamera=true;recordVisit();audio.cue('dispatch');
   hud.toast('已投降 · 背包全部查扣，穿戴装备保留');
 }
@@ -3275,12 +3275,15 @@ function counterTick(dt){
   if(dist(collector,desk)<.78)takeCounter(visit.claimant);
 }
 function visitTick(dt){
-  if(onDuty()&&!visit.incident&&!(visit.lesson==='duty'&&visit.receipts.some(r=>r.owner==='evidence'))){
+  if(onDuty()&&!visit.incident&&!payDeskReturn()){
     visit.radioWait=(visit.radioWait??5)-dt;if(visit.radioWait<=0)receiveCall();
   }
   caseTick(dt);counterTick(dt);
   if(visit.washing){visit.washLeft-=dt;if(visit.washLeft<=0){
-    const amount=visit.washing;visit.washing=0;account.bank+=amount;account.earned+=amount;if(visit.lesson==='atm'){visit.lesson='completed';hud.showReceipt('第一笔存款 · 已到账',amount,'现钞已存入永久账户');}recordVisit();hud.toast('现钞处理完毕 · 入账 $'+amount);audio.cue('cash');
+    const amount=visit.washing;visit.washing=0;account.bank+=amount;account.earned+=amount;const kind=visit.lesson;
+    if(kind==='atm'||kind==='store'&&visit.tillTaken){
+      completeJob(amount);hud.showReceipt(kind==='store'?'便利店现钞 · 已到账':'第一笔存款 · 已到账',amount,'现钞已存入永久账户');
+    }recordVisit();hud.toast('现钞处理完毕 · 入账 $'+amount);audio.cue('cash');
   }}
   if(time>=checkpointAt){checkpointAt=time+4;recordVisit();}
 }
@@ -3292,7 +3295,7 @@ function visitKey(code){
     if(code==='KeyE'&&besideDutyTrunk()){drawDutyAmmo();return true;}
     if(code==='KeyQ'){warnSuspect();return true;}
     if(code==='KeyB'||code==='KeyF'){hud.toast('值勤中 · 个人物资封存');return true;}
-    if(code==='KeyN'&&!c){if(visit.lesson==='duty'&&visit.receipts.length)visit.lesson='free';receiveCall();return true;}
+    if(code==='KeyN'&&!c){if(payDeskReturn())visit.lesson='free';receiveCall();return true;}
     if(code==='KeyE'&&!P.vehicle&&dist(P,station)<3){stopDuty();return true;}
     if(c&&suspect&&!P.vehicle&&dist(P,suspect)<3&&clearLine(P,suspect)){
       if(code==='KeyY'&&c.state==='offer'){finishIncident('bribe');return true;}
@@ -3534,36 +3537,60 @@ function canChooseJob(){
   return visit.role==='civilian'&&!P.loot&&!P.vehicle&&!visit.washing&&!account.stockRoute&&!bankPinned&&!guidePins&&!visit.counter&&!account.buyerOrders.length;
 }
 function firstJobMenu(){
-  return canChooseJob()&&(chooseJob||visit.lesson==='completed'||(!visit.lesson&&!visit.serial&&!visit.opened&&!account.earned));
+  return (visit.lesson==='completed'&&visit.role==='civilian')||canChooseJob()&&(chooseJob||(!visit.lesson&&!visit.serial&&!visit.opened&&!account.earned));
+}
+function jobChoices(){
+  if(visit.lesson!=='completed')return ['atm','duty','free'];
+  return visit.lastJob?.kind==='duty'||visit.lastJob?.kind==='patrol'
+    ? ['patrol','store','free'] : ['store','patrol','free'];
+}
+function guided(){return ['atm','store','duty','patrol'].includes(visit.lesson);}
+function completeJob(amount){
+  visit.lastJob={kind:visit.lesson,amount};
+  visit.lesson='completed';chooseJob=false;releasePointer();
+}
+function payDeskReturn(){
+  return ['duty','patrol'].includes(visit.lesson)&&visit.receipts.some(r=>r.owner==='evidence');
 }
 function selectJob(kind){
-  if(kind!=='free'&&!canChooseJob())return;
-  visit.lesson=kind;chooseJob=false;recordVisit();updateHUD();
+  if(kind!=='free'&&(!firstJobMenu()||!jobChoices().includes(kind)))return;
+  visit.lesson=kind;chooseJob=false;
+  if(kind==='store')visit.tillTaken=false;
+  if(kind==='patrol'&&!P.vehicle&&dist(P,station)<3)startDuty();
+  recordVisit();updateHUD();
 }
 function setDestination(d,p,label){
   d.goalX=p.x;d.goalZ=p.z;d.distance=dist(P,p);d.stockPinned=true;d.markerName=label;
   d.radioRoute=d.distance>14?[streetProjection(P),...cruiserRoute(P,p),p]:null;
 }
 function guidedStep(d,num,title,p,label,instruction,key='',action=''){
-  d.radioTitle=(visit.lesson==='duty'?'首次执勤':'第一笔存款')+'  ·  '+num+'/4';
+  d.radioTitle=({duty:'首次执勤',patrol:'街区巡逻',store:'便利店交班',atm:'第一笔存款'}[visit.lesson])+'  ·  '+num+'/4';
   d.objective=title;d.radioDetail=instruction;d.key=key;d.prompt=action;
   if(!P.lock)d.progress=0;
   if(p)setDestination(d,p,label);
   else {d.markerName='';d.distance=null;d.goalX=d.goalZ=undefined;d.radioRoute=null;}
 }
 function guideFirstJob(d){
-  d.canPick=canChooseJob();d.guided=['atm','duty'].includes(visit.lesson);d.jobMenu=firstJobMenu();
+  d.canPick=canChooseJob();d.guided=guided();d.jobMenu=firstJobMenu();
   if(d.jobMenu){
-    const complete=visit.lesson==='completed';
+    const complete=visit.lesson==='completed';d.jobOptions=jobChoices();
     d.radioTitle=complete?'任务完成':'初到棕榈街区';d.objective=complete?'报酬已到账，接下来做什么？':'选一份差事，赚到第一笔钱';
-    d.radioDetail=complete?'账户余额 $'+account.bank.toLocaleString():'WASD 移动 · 点击街景后移动鼠标环顾';
+    d.radioDetail=complete?(visit.lastJob?'本次到账 $'+visit.lastJob.amount.toLocaleString()+' · ':'')+'账户余额 $'+account.bank.toLocaleString():'WASD 移动 · 点击街景后移动鼠标环顾';
     d.key='';d.prompt='';d.goalX=d.goalZ=undefined;d.distance=null;
     return;
   }
-  if(visit.lesson==='atm'&&!onDuty()){
+  const shop=visit.lesson==='store';
+  if((visit.lesson==='atm'||shop)&&!onDuty()){
     if(visit.washing){
       guidedStep(d,4,'等待存款入账',null,'','正在处理 $'+visit.washing+' · 还需 '+Math.ceil(visit.washLeft)+' 秒');
+    }else if(shop&&(!visit.tillTaken||!P.cash)){
+      guideStoreTill(d);
     }else if(P.cash&&P.masked){
+      if(shop&&city.roomAt(P.x,P.z)===marketRoom){
+        // Keep the stockroom's own contextual prompts available while inside.
+        const key=d.key,prompt=d.prompt;
+        guidedStep(d,2,'带现钞离店，或加拿后仓营业款',marketRoom.porch,'便利店出口','直接从店门撤离；也可查看交班条，去后仓找当天的营业款。',key,prompt);return;
+      }
       const near=dist(P,border)<5;
       guidedStep(d,2,'携款前往南部郡界',border,'郡界出口','沿雷达路线向南，抵达出口后确认出城。',near?'E':'',near?'携款出城':'');
     }else if(P.cash&&!visit.opened){
@@ -3571,19 +3598,26 @@ function guideFirstJob(d){
       guidedStep(d,3,'到太平洋银行开户',bankLobby,'银行入口','到银行正门办理开户手续。',near?(P.vehicle?'G':'E'):'',near?(P.vehicle?'下车办理开户':'开立账户'):'');
     }else if(P.cash){
       const h=nearest(city.homes,P,v=>owns(city.homes.indexOf(v))),near=inExtractionZone(h);
-      guidedStep(d,4,'把现钞存入安全屋',h.a,h.a.name,'到绿色车库门前下车，将现钞放上处理台。',near?(P.vehicle?'G':'L'):'',near?(P.vehicle?'下车存钱':'存入 $'+P.cash):'');
+      guidedStep(d,shop?3:4,'把现钞存入安全屋',h.a,h.a.name,'到绿色车库门前下车，将现钞放上处理台。',near?(P.vehicle?'G':'L'):'',near?(P.vehicle?'下车存钱':'存入 $'+P.cash):'');
     }else{
       const near=nearTarget(firstATM,dist(P,firstATM)),ready=availableTarget(firstATM);
       guidedStep(d,1,'从街头 ATM 取得现钞',firstATM,'街头 ATM',ready?'走到机器正面，戴上面具后按住 E 取款。':'等待 ATM 补钞，随后可再次取款。',near&&ready?(P.vehicle?'G':P.masked?'E':'Q'):'',near&&ready?(P.vehicle?'下车接近 ATM':P.masked?'按住取款':'戴上面具'):'');
     }
   }
-  if(visit.lesson==='duty'){
+  if(['duty','patrol'].includes(visit.lesson)){
     if(!onDuty()){
       const near=dist(P,station)<3;
       guidedStep(d,1,'前往警局报到',station,'值勤登记处','沿蓝线去警局，在门口登记。',near?(P.vehicle?'G':'E'):'',near?(P.vehicle?'停车下车':'登记执勤'):'');
     }else if(!visit.incident&&visit.receipts.some(r=>r.owner==='evidence')){
       const near=dist(P,station)<3;
       guidedStep(d,4,'返回警局领取工资',station,'交班处','出警奖金已到账。本班另有 $'+visit.receipts.reduce((n,r)=>n+r.pay,0)+' 待领。',near?(P.vehicle?'G':'E'):'',near?(P.vehicle?'停车下车':'交班领薪'):'');
+    }else if(visit.incident&&visit.lesson==='patrol'){
+      // The dispatcher already handles live sightings, flight, and the last known position.
+      if(!chaseStage(visit.incident)){
+        const room=caseRoom(visit.incident);
+        d.markerName=dist(P,room.porch)>18?room.name+'店门':'嫌疑人';
+        if(dist(P,station)<3&&!P.vehicle)d.radioDetail='先到警局门外，按 G 上巡逻车，沿蓝线赶赴现场。';
+      }
     }else if(visit.incident){
       const c=visit.incident,room=caseRoom(c),close=dist(P,suspect)<18&&clearLine(P,suspect);
       if(!close&&dist(P,room.porch)>8){
@@ -3597,6 +3631,16 @@ function guideFirstJob(d){
   }
   if(P.transfer){d.key='';d.prompt=P.transfer.exiting?'正在下车':'正在上车';d.progress=P.transfer.elapsed/P.transfer.duration;}
   if(P.arrest>.25){d.key='!';d.prompt='即将被捕 · 拉开距离';d.progress=P.arrest/2.8;}
+}
+function guideStoreTill(d){
+  const inside=city.roomAt(P.x,P.z)===marketRoom;
+  const near=inside&&nearTarget(marketTill,dist(P,marketTill));
+  const ready=availableTarget(marketTill);
+  const location=inside?marketTill:marketRoom.porch;
+  const key=near&&ready?(P.masked?'E':'Q'):P.vehicle&&dist(P,location)<8?'G':'';
+  const tip=!ready?'本班收银台已清空，在店外等下一班补款。':inside?'走到收银台前，戴面具后按住 E 收取现钞。':'沿路线去 24/7 便利店，从临街店门进入卖场。';
+  guidedStep(d,1,inside?'收取便利店的收银台现钞':'前往 24/7 便利店',location,inside?'收银台':'便利店入口',tip,key,
+    ({G:'停车下车',Q:'戴上面具',E:'按住收取 $'+marketTill.cash})[key]||'');
 }
 // Project only the position that the current objective is allowed to reveal.
 const guidePoint=new THREE.Vector3();
@@ -3734,7 +3778,7 @@ window.gameAction=function(action){
   if(mode==='pause'&&(action==='pause'||action==='help')){resume();return;}
   if(mode!=='play')return;
   if(action==='missions'){
-    if(firstJobMenu()||['atm','duty'].includes(visit.lesson))selectJob('free');
+    if(firstJobMenu()||guided())selectJob('free');
     else if(canChooseJob()){chooseJob=true;updateHUD();}return;
   }
   if(action.startsWith('lesson-')){selectJob(action.slice(7));return;}
@@ -3766,7 +3810,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.code==='Escape'){if(mode==='play')pause();else resume();return;}
   if(mode==='play'&&e.code==='KeyI'){window.gameAction('missions');return;}
-  if(mode==='play'&&firstJobMenu()&&['Digit1','Digit2','Digit3'].includes(e.code)){selectJob({Digit1:'atm',Digit2:'duty',Digit3:'free'}[e.code]);return;}
+  if(mode==='play'&&firstJobMenu()&&['Digit1','Digit2','Digit3'].includes(e.code)){selectJob(jobChoices()[Number(e.code.slice(-1))-1]);return;}
   if(mode==='play'&&combatInput(e.code)){updateHUD();return;}
   if(mode==='play'&&visitKey(e.code)){updateHUD();return;}
   if(e.code==='KeyB'){window.gameAction('shop');return;}
