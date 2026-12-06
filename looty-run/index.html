@@ -1,0 +1,124 @@
+<!doctype html>
+<!-- Three.js r128 | Copyright 2010-2021 Three.js Authors.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+and associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. -->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LOOTY RUN · 洛圣都大劫案</title>
+<link rel="stylesheet" href="assets/style.css"></head><body>
+<canvas id="street-view" tabindex="0" aria-label="洛圣都大劫案 3D 游戏，WASD 移动，按 Esc 查看操作"></canvas><div id="aim" hidden></div><div id="startup"><b>LOOTY RUN</b><span>正在载入棕榈街区…</span></div><!-- Sandstone Blocks 04, Poly Haven, CC0: https://polyhaven.com/a/sandstone_blocks_04 . Adapted diffuse/AO and OpenGL normal maps. --><!-- Concrete Pavement 02, Charlotte Baglioni / Poly Haven, CC0: https://polyhaven.com/a/concrete_pavement_02 --><!-- Exterior and joinery texture sheet. Adapted from Poly Haven CC0: modular_factory_facade, painted_plaster_wall, smoked_walnut_veneer, marble_01, herringbone_parquet, rough_linen, asphalt_04. Original brushed-metal finish. --><img id="paving-scan" alt="" hidden><img id="sandstone-sheet" alt="" hidden><!-- Local CC0 materials from Poly Haven: Kloofendal 48d Partly Cloudy (Pure Sky), Asphalt 04, Concrete Pavement 02 and Sandstone Blocks 04. --><img id="coastal-sky" alt="" hidden><img id="asphalt-detail" alt="" hidden><img id="cast-faces" alt="" hidden><img id="district-prints" alt="" hidden><img id="storefront-finishes" alt="" hidden>
+<div id="lr-ui">
+<svg class="lr-atlas" aria-hidden="true"><defs>
+<symbol id="lr-i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.2 2.2m9.8 9.8 2.2 2.2M4.9 19.1l2.2-2.2m9.8-9.8 2.2-2.2"/></symbol>
+<symbol id="lr-i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="lr-i-mute" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zm13 0 6 6m0-6-6 6"/></symbol>
+<symbol id="lr-i-pause" viewBox="0 0 24 24"><path d="M7 5h3v14H7zm7 0h3v14h-3z" fill="currentColor"/></symbol>
+<symbol id="lr-i-user" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.4"/><path d="M4.5 20v-2.6a7.6 6 0 0 1 15 0V20z"/></symbol>
+<symbol id="lr-i-mask" viewBox="0 0 24 24"><path d="M3 7q9 3 18 0l-1.5 8q-2 4-6 0h-3q-4 4-6 0z"/><path d="m7 11 3 1m4 0 3-1"/></symbol>
+<symbol id="lr-i-note" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/><circle cx="12" cy="12" r="3"/><path d="M3 9q4 0 4-3m10 0q0 3 4 3M3 15q4 0 4 3m10 0q0-3 4-3"/></symbol>
+<symbol id="lr-i-bag" viewBox="0 0 24 24"><path d="m8 3 2 5h4l2-5-4 1zM9 9C5 12 3 15 4 18q1 4 8 3 7 1 8-3c1-3-1-6-5-9z"/><path d="M12 12v5m-1-4h2"/></symbol>
+<symbol id="lr-i-star" viewBox="0 0 24 24"><path d="m12 2.5 2.8 6 6.7.8-5 4.7 1.4 6.6-5.9-3.4-5.9 3.4L7.5 14l-5-4.7 6.7-.8z"/></symbol>
+<symbol id="lr-i-hp" viewBox="0 0 24 24"><path d="M4 6q4-4 8 1 4-5 8-1 4 4-1 9l-7 6-7-6Q0 10 4 6z" fill="currentColor"/></symbol>
+<symbol id="lr-i-bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8L20 9h-7z" fill="currentColor"/></symbol>
+<symbol id="lr-i-target" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12z"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+<symbol id="lr-i-home" viewBox="0 0 24 24"><path d="M2 11 12 3l10 8M5 10v11h14V10M10 21v-7h4v7"/></symbol>
+<symbol id="lr-i-tool" viewBox="0 0 24 24"><path d="m4 20 3 1 10-13q2-3 4-2-1-5-6-2z"/></symbol>
+<symbol id="lr-i-shop" viewBox="0 0 24 24"><path d="M4 9h16v12H4zm-1 0 2-6h14l2 6M9 21v-7h6v7"/></symbol>
+<symbol id="lr-i-radio" viewBox="0 0 24 24"><path d="m15 2-3 5H6v15h12V7h-6m-3 4h6m-6 4h6m-6 3h3"/></symbol>
+<symbol id="lr-i-gear" viewBox="0 0 24 24"><path d="M3 8h18v5H11l-3 7H4l3-8H3z"/></symbol>
+<symbol id="lr-i-car" viewBox="0 0 24 24"><path d="M3 11 6 5h12l3 6v8H3zm1 0h16M6 15h2m8 0h2"/></symbol>
+</defs></svg>
+
+<div class="lr-left">
+<div class="lr-logo" aria-label="Looty Run">LOOTY<b>RUN</b></div>
+<div class="lr-sub">洛圣都大劫案</div>
+<div id="lr-identity" class="lr-status"><svg><use id="lr-identity-icon" href="#lr-i-user"/></svg><span id="lr-identity-label">平民 · 安全</span></div>
+<div id="lr-objective" class="lr-objective"><div class="lr-obj-caption"><svg><use href="#lr-i-target"/></svg><span id="lr-obj-caption">当前目标</span></div><span id="lr-obj-text" class="lr-obj-text"></span><span id="lr-obj-dist" class="lr-obj-dist"></span><div id="lr-radio-detail" hidden></div></div>
+</div>
+<nav class="lr-topbar" aria-label="游戏快捷操作">
+<button data-lr-action="station" title="导航至警局（P）"><kbd>P</kbd><span class="lr-button-label">警局值勤</span></button>
+<button id="lr-bank-pin" data-lr-action="bank" aria-pressed="false" title="标记／取消银行目的地（M）"><svg><use href="#lr-i-target"/></svg><span class="lr-button-label">银行</span><kbd>M</kbd></button>
+<button data-lr-action="time" title="切换时间（T）"><svg><use href="#lr-i-sun"/></svg><span id="lr-clock">16:00</span><kbd>T</kbd></button>
+<button data-lr-action="shop" title="黑市商店（B）"><kbd>B</kbd><span class="lr-button-label">黑市</span></button>
+<button data-lr-action="mute" id="lr-mute-button" title="切换声音" aria-label="切换声音"><svg><use id="lr-volume-icon" href="#lr-i-sound"/></svg></button>
+<button data-lr-action="pause" title="暂停及操作说明" aria-label="暂停及操作说明"><svg><use href="#lr-i-pause"/></svg></button>
+</nav>
+<div class="lr-stats">
+<div class="lr-wallet" title="永久账户"><svg><use href="#lr-i-note"/></svg><strong id="lr-bank">$0</strong></div>
+<div class="lr-bag" id="lr-bag" title="待撤离赃物"><small id="lr-load" hidden></small><span class="lr-mult" id="lr-mult" hidden></span><svg><use href="#lr-i-bag"/></svg><strong id="lr-loot">$0</strong></div>
+<div id="lr-air" class="lr-air" hidden></div>
+<div class="lr-stars" id="lr-stars" role="img" aria-label="通缉等级 0"></div>
+<div class="lr-meters"><svg class="lr-hp"><use href="#lr-i-hp"/></svg><div class="lr-meter lr-hp" role="meter" aria-label="生命" aria-valuemin="0" aria-valuemax="100"><i id="lr-hp"></i></div><svg class="lr-energy"><use href="#lr-i-bolt"/></svg><div class="lr-meter lr-energy" role="meter" aria-label="体力" aria-valuemin="0" aria-valuemax="100"><i id="lr-energy"></i></div></div>
+</div>
+<div class="lr-radar"><div class="lr-map-frame"><canvas id="lr-map" width="384" height="260" aria-label="街区小地图"></canvas><div class="lr-map-n">N</div></div>
+<div class="lr-map-key"><span><svg style="color:var(--gold)"><use href="#lr-i-target"/></svg>目标</span><span><svg style="color:var(--mint)"><use href="#lr-i-home"/></svg>安全屋</span><span style="color:#ffb3a4">◢ 警戒</span></div></div>
+<div class="lr-district"><span id="lr-location" class="lr-loc"></span><span class="lr-gear" id="lr-gear"><svg><use id="lr-gear-icon" href="#lr-i-tool"/></svg><span id="lr-gear-text">撬棍</span></span></div>
+
+<div class="lr-prompt" id="lr-prompt" hidden><span class="lr-key-round" id="lr-wheel"><b id="lr-key"></b></span><em id="lr-prompt-text"></em></div>
+<aside class="lr-shift" id="lr-shift" hidden aria-label="便利店交班条">
+  <header>24/7 MART <span>交班条</span></header>
+  <div class="lr-envelope"><span>当天营业款<br><b>$1,950</b></span><strong id="lr-shift-slot"></strong></div>
+  <footer>进后仓后，店员会报警</footer>
+</aside>
+<div class="lr-store-call" id="lr-store-call" hidden role="status"><span>店员正在报警</span><i id="lr-call-meter"></i></div>
+
+<aside id="lr-contract" hidden><small>PALM VISTA · 73 号收藏车</small><b id="lr-quote"></b><span id="lr-condition"></span><i><em id="lr-paint"></em></i><span id="lr-appraisal"></span></aside>
+
+<section id="lr-stash" role="dialog" aria-modal="true" aria-label="安全屋储物" hidden>
+  <header><span id="lr-stash-home"></span><button id="lr-stash-exit" data-lr-action="stash-exit">离开 <kbd>Esc</kbd></button></header>
+  <nav aria-label="储物位置"><button id="lr-rack-tab" data-lr-action="stash-rack">货架 <kbd>1</kbd></button><button id="lr-safe-tab" data-lr-action="stash-safe">保险柜 <kbd>2</kbd></button></nav>
+  <section id="lr-picklist" hidden><label for="lr-pick-order">备货订单</label><select id="lr-pick-order"></select>
+    <span id="lr-stash-orders"></span><div id="lr-stash-directory"></div><button id="lr-pack-order" type="button">按缺口装包</button></section>
+  <div class="lr-stockcols"><h3>随身背包 <small id="lr-stash-load"></small></h3><div id="lr-stash-bag" class="lr-stocklist"></div>
+    <h3><span id="lr-stash-type"></span><small id="lr-stash-count"></small></h3><div id="lr-stash-stock" class="lr-stocklist"></div></div>
+  <section class="lr-order-note"><b id="lr-stash-date"></b><span id="lr-stash-next"></span><button id="lr-rest" data-lr-action="rest">在安全屋过夜</button></section>
+  <footer id="lr-stash-notice" role="status"></footer>
+</section>
+
+
+<aside id="lr-bid" hidden role="dialog" aria-modal="true" aria-labelledby="lr-bid-name">
+  <header><span>后巷交易所</span><b id="lr-bid-no"></b></header>
+  <div class="lr-bid-body"><h2 id="lr-bid-name"></h2><p id="lr-bid-meta"></p>
+  <div class="lr-bid-row"><span>买手报价</span><strong id="lr-bid-value" role="status"></strong></div>
+  <p id="lr-bid-order"></p><p id="lr-bid-basis"></p>
+  <div id="lr-deliveries" hidden></div>
+  <div class="lr-bid-actions"><button id="lr-sell" data-lr-action="sell">现价卖这件 <kbd>S</kbd></button><button id="lr-keep" data-lr-action="keep">留在背包 <kbd>K</kbd></button></div>
+  </div><footer><span id="lr-bid-total"></span><button data-lr-action="leave-counter">离开柜台 <kbd>Esc</kbd></button></footer>
+</aside>
+
+
+<aside id="lr-receipt" class="lr-receipt" role="status" hidden><small id="lr-slip-place"></small><strong id="lr-slip-total"></strong><span id="lr-slip-detail"></span></aside>
+
+<div class="lr-toast" role="status" aria-live="polite" id="lr-toast"></div>
+<div class="lr-shade" id="lr-shop" hidden><section class="lr-panel" role="dialog" aria-modal="true" aria-labelledby="lr-shop-title"><header class="lr-panelhead"><div><small>BLACK MARKET</small><h2 id="lr-shop-title">黑市商店</h2></div><button id="lr-shop-close" class="lr-close" aria-label="关闭商店">×</button></header><div class="lr-cashline">账户余额<b id="lr-shop-bank">$0</b></div><div id="lr-shop-order"><b id="lr-market-head"></b><small id="lr-market-rates"></small></div><div class="lr-shoplist" id="lr-shopscroll"><h3 class="lr-board-heading">限时收购单</h3><p style="margin:4px 0 7px;font-size:12px;color:#cfdbc9">分批交货按签收日锁价。齐单付货款和加价，过期只付已交货款。</p><div id="lr-tickets"></div><h3 class="lr-board-heading">弹药、装备与房产</h3><div id="lr-shoplist"></div></div></section></div>
+<div class="lr-shade" id="lr-pause" hidden><section class="lr-panel" role="dialog" aria-modal="true" aria-labelledby="lr-pause-title"><header class="lr-panelhead"><div><small>LOOTY RUN</small><h2 id="lr-pause-title">游戏暂停</h2></div><button id="lr-pause-close" class="lr-close" aria-label="继续游戏">×</button></header><div class="lr-guide" id="lr-guide"></div><button class="lr-mainbtn" id="lr-resume">继续游戏</button></section></div>
+<div class="lr-fail" id="lr-fail" hidden><div><b id="lr-fail-label">BUSTED</b><small id="lr-fail-caption"></small></div></div>
+</div>
+
+
+<script src="assets/three-r128.min.js"></script>
+<script src="assets/sandstone-sheet.js"></script>
+<script src="assets/paving-scan.js"></script>
+<script src="assets/coastal-sky.js"></script>
+<script src="assets/asphalt-detail.js"></script>
+<script src="assets/cast-faces.js"></script>
+<script src="assets/district-prints.js"></script>
+<script src="assets/storefront-finishes.js"></script>
+<script src="assets/hud.js"></script>
+<script src="assets/district.js"></script>
+<script src="assets/sun-filter.js"></script>
+<script src="assets/models.js"></script>
+<script src="assets/market-voices.js"></script>
+<script src="assets/audio.js"></script>
+<script src="assets/game.js"></script>
+<script src="assets/boot.js"></script>
+</body></html>
