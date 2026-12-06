@@ -54,14 +54,14 @@ const angle=(a)=>Math.atan2(Math.sin(a),Math.cos(a)), toward=(a,b)=>Math.atan2(b
 const turn=(a,b,t)=>a+angle(b-a)*Math.min(t,1), vec=(x,y,z)=>new THREE.Vector3(x,y,z);
 let seed=719321;function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 const timePresets=[
-  {clock:'16:00',sun:0xffe6c6,p:[-70,74,41],intensity:1.94,hemi:.93,top:0x227ac9,horizon:0xc3d9e0,ground:0xb9c5c9,expo:.84},
+  {clock:'16:00',sun:0xffe1b9,p:[-79,59,37],intensity:2.10,hemi:.86,top:0x227ac9,horizon:0xc3d9e0,ground:0xb9c5c9,expo:.84},
   {clock:'12:00',sun:0xfff9ec,p:[-24,100,28],intensity:2.05,hemi:1.25,top:0x237cc8,horizon:0xc8e8f6,ground:0xcedae1,expo:1.0},
   {clock:'19:15',sun:0xffb278,p:[-97,39,30],intensity:1.6,hemi:.95,top:0x7082b1,horizon:0xffc995,ground:0xcb9a88,expo:.91},
   {clock:'23:30',sun:0xc5d9ff,p:[-52,85,21],intensity:.38,hemi:.57,top:0x111e43,horizon:0x415575,ground:0x354054,expo:.83}];
 let day=0;
 function setTime(i) {
   day=i;const t=timePresets[i];sun.color.setHex(t.sun);sun.intensity=t.intensity;skyLight.intensity=t.hemi;
-  skyLight.color.setHex(i===3?0x93b9ff:0x5ca4ea);skyLight.groundColor.setHex(i===3?0x544d61:0x8d877e);
+  skyLight.color.setHex(i===3?0x93b9ff:0x91b7dc);skyLight.groundColor.setHex(i===3?0x544d61:0x9c8e7e);
   for(const [u,color] of [['topColor',t.top],['horizon',t.horizon],['lower',t.ground]])skyUniforms[u].value.setHex(color).convertSRGBToLinear();
   skyUniforms.night.value=i===3?1:0;skyUniforms.sunDir.value.fromArray(t.p).normalize();
   scene.fog.color.setHex(i===0?0xc9e4f6:t.horizon);renderer.toneMappingExposure=t.expo;
@@ -1651,14 +1651,15 @@ const contactPatches=(()=>{
     polygonOffset:true,polygonOffsetFactor:-2,toneMapped:false});
   const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),mat,100),o=new THREE.Object3D();
   mesh.name='Tire and foot contact';mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=1;scene.add(mesh);
-  function patch(x,z,width,length,yaw){
+  function patch(x,z,width,length,yaw,indoor=false){
     if(mesh.count>=100)return;
-    o.position.set(x,groundLevel(x,z)+.025,z);o.rotation.set(-Math.PI/2,yaw,0,'YXZ');
+    o.position.set(x,indoor ? .172 : groundLevel(x,z)+.025,z);o.rotation.set(-Math.PI/2,yaw,0,'YXZ');
     o.scale.set(width,length,1);o.updateMatrix();mesh.setMatrixAt(mesh.count++,o.matrix);
   }
-  return function(){
+  return function(room){
     mesh.count=0;
-    if(!P.vehicle&&!P.transfer)patch(P.x,P.z,.97,.76,P.yaw);
+    if(!P.vehicle&&!P.transfer)patch(P.x,P.z,.97,.76,P.yaw,!!room);
+    for(const npc of room?.residents||[])patch(npc.x,npc.z,.78,.62,npc.yaw,true);
     for(const p of crowd)if(dist(P,p)<45)patch(p.x,p.z,.81,.68,p.yaw);
     for(const p of officers)if(p.active&&dist(P,p)<45)patch(p.x,p.z,.85,.70,p.yaw);
     for(const c of cars)if(dist(P,c)<57){
@@ -1667,6 +1668,7 @@ const contactPatches=(()=>{
         const p=carWorld(c,{x,y:0,z});patch(p.x,p.z,.50,.77,c.yaw);
       }
     }
+    for(const prop of city.props)if(prop.kind==='hydrant'&&!prop.broken&&dist(P,prop)<24)patch(prop.x,prop.z,.92,.92,0);
     mesh.instanceMatrix.needsUpdate=true;
   };
 })();
@@ -3862,7 +3864,8 @@ function lightInterior(room){
   const w1=1/(1+d1)**2,w2=second?1/(1+d2)**2:0,t=w2/(w1+w2);
   const other=second||first;
   roomLight.position.set(first.x+(other.x-first.x)*t,first.y+(other.y-first.y)*t-.10,first.z+(other.z-first.z)*t);
-  roomLight.intensity=(day===3?1.6:1.18)*clamp(1-d1/95,0,1);
+  roomLight.color.setHex(room===marketRoom?0xfff2d9:room===bankRoom?0xffdfa9:0xffe2b2);
+  roomLight.intensity=(day===3?1.9:1.30)*clamp(1-d1/95,0,1);
 }
 const headlights=new THREE.SpotLight(0xffe9cd,2.65,31,.48,.73,1);
 headlights.visible=false;scene.add(headlights,headlights.target);
@@ -3911,11 +3914,17 @@ function updateCamera(dt){
   const running=car?0:P.runBlend*Math.min(1,P.move/4);
   camera.position.y+=Math.sin(P.stridePhase)*.022*running;
   if(fight.aim)look.set(camera.position.x+f.x*10,camera.position.y-10*Math.tan(camPitch+.04),camera.position.z+f.z*10);
+  // Adapt gradually as the camera crosses the sill. The shop window stays
+  // sunlit and the deeper shelves gain fill without a full-screen post pass.
+  const roomAtEye=city.roomAt(camera.position.x,camera.position.z);
+  const interior=roomAtEye?clamp(dist(camera.position,roomAtEye.entry)/5,0,1):0;
+  const exposure=timePresets[day].expo*(1+interior*(day===3?.24:.14));
+  renderer.toneMappingExposure+=(exposure-renderer.toneMappingExposure)*(1-Math.exp(-dt*3.2));
   camera.lookAt(look);if(car)camera.rotateZ(-car.bodyRoll*.16*wheelView);
   const fov=(fight.aim?44:57)+(car?Math.min(15,speed*.46)*wheelView:2*running);
   camera.fov+=(fov-camera.fov)*(snapCamera?1:Math.min(1,dt*4));camera.updateProjectionMatrix();snapCamera=false;
   city.updateInteriorVisibility(camera);city.cullCity(camera);
-  sky.position.copy(camera.position);contactPatches();
+  sky.position.copy(camera.position);contactPatches(indoor);
   // The sun and city are stationary between presets. Only nearby moving actors
   // require periodic refresh; contact patches and the chase camera remain per-frame.
   if(time-shadowSample>(P.transfer ? .035 : P.vehicle ? .085 : .075)){

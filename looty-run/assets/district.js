@@ -300,7 +300,7 @@ function buildCity(scene) {
     }
   }
   function asphalt(painted){
-    return textured(canvas(256,512,(c,w,h)=>{
+    const map=canvas(256,512,(c,w,h)=>{
       c.fillStyle='#505456'; c.fillRect(0,0,w,h);
       const img=c.getImageData(0,0,w,h),a=img.data;
       for(let i=0;i<a.length;i+=4){const k=(rand()-.5)*16; a[i]+=k;a[i+1]+=k;a[i+2]+=k;} c.putImageData(img,0,0);
@@ -311,7 +311,8 @@ function buildCity(scene) {
         c.fillStyle='#bcbcb1';c.fillRect(6,0,1.5,h);c.fillRect(248,0,1.5,h);
       }
       for(let i=0;i<9;i++){let x=rand()*w,y=rand()*h;c.strokeStyle='rgba(25,31,31,.25)';c.lineWidth=.6;c.beginPath();c.moveTo(x,y);for(let j=0;j<6;j++){x+=(rand()-.4)*7;y+=rand()*8;c.lineTo(x,y);}c.stroke();}
-    },true));
+    },true);
+    return new T.MeshPhongMaterial({map,vertexColors:true,specular:0x5c544c,shininess:16});
   }
   const asphaltPlain=asphalt(false), streetMat=asphalt(true);
   const tileMat=textured(canvas(512,512,(c,w,h)=>{
@@ -597,13 +598,16 @@ function buildCity(scene) {
   // These finishes use one material per surface type, shared across rooms.
   // UVs on boxes follow the local joinery, even for rotated doors and desks.
   function joineryMaterial(name,w,h){
-    const mat=textured(finishMap(name));
+    const map=finishMap(name);
+    const mat=name==='metal'
+      ?new T.MeshPhongMaterial({map,vertexColors:true,specular:0x928576,shininess:38})
+      :textured(map);
     mat.userData.boardSize=[w,h];return mat;
   }
   const walnutFinish=joineryMaterial('walnut',1.8,.82);
   const stoneFinish=joineryMaterial('stone',3.4,2.15);
   const metalFinish=joineryMaterial('metal',1.6,.74);
-  const clothFinish=textured(finishMap('cloth'));
+  const clothFinish=textured(finishMap('cloth'),{side:T.DoubleSide});
 
     // The baked city shell shares a single texture lookup. Only broad pieces of
   // architecture have non-constant UVs. Painted rails and tiny fittings keep
@@ -1027,6 +1031,61 @@ function buildCity(scene) {
     f.b(u+.65,1.355,z+.24,.245,.033,.19,0xd5c9ad);
     f.b(u+.65,1.343,z+.351,.305,.103,.025,0xb4a58b);
     for(const du of [-.115,.115])f.b(u+.65+du,1.369,z+.17,.023,.112,.18,brass);
+  }
+
+    // The curved sections, scallops and folded seams are baked into the same
+  // static batches as the shop. Separate panels leave space for the brackets.
+  function canvasAwning(f,width,height,reach,stripe){
+    const panels=Math.max(1,Math.round(width/4)), span=width/panels;
+    const point=(u,y,v)=>{
+      const [x,z]=f.pt(u,v);
+      return [x,y,z];
+    };
+    for(let panelIndex=0;panelIndex<panels;panelIndex++){
+      const low=-width/2+span*panelIndex+.035, high=low+span-.07;
+      const bands=2*Math.max(2,Math.round(span/.95));
+      for(let band=0;band<bands;band++){
+        const left=low+(high-low)*band/bands,right=low+(high-low)*(band+1)/bands;
+        const tint=band%2?0xefe1ba:stripe;
+        for(let slice=0;slice<4;slice++){
+          const near=slice/4,far=(slice+1)/4;
+          const y=t=>height-.52*t-.11*Math.sin(t*Math.PI);
+          quad([point(left,y(near),.1+near*reach),point(left,y(far),.1+far*reach),
+                point(right,y(far),.1+far*reach),point(right,y(near),.1+near*reach)],
+            clothFinish,tint,[left,near,left,far,right,far,right,near]);
+        }
+        // A double-sided hem and underside remain visible when viewed from the door.
+        for(let j=0;j<4;j++){
+          const a=j/4,b=(j+1)/4,u=left+(right-left)*a,v=left+(right-left)*b;
+          const top=height-.52,hem=t=>top-.10-.095*Math.sin(Math.PI*t);
+          quad([point(u,hem(a),reach+.104),point(v,hem(b),reach+.104),
+                point(v,top,reach+.104),point(u,top,reach+.104)],clothFinish,tint,[a,0,b,0,b,.29,a,.29]);
+        }
+      }
+      const edge=reach+.07;
+      railBetween(f,low,height-.54,edge,high,height-.54,edge,.024,0x55564c);
+      for(const u of [low+.09,high-.09]){
+        f.b(u,height-.53,.09,.10,.49,.09,0x767467);
+        railBetween(f,u,height-.73,.12,u,height-.55,edge,.022,0x62685d);
+        railBetween(f,u,height-.35,.12,u,height-.57,reach*.55,.019,0x777a69);
+      }
+    }
+  }
+  function bronzeEntryCanopy(f){
+    const bronze=0x886f50,edge=0xc3a477;
+    f.b(0,3.49,1.17,4.65,.14,2.28,bronze,metalFinish);
+    f.b(0,3.48,2.29,4.72,.22,.08,edge,metalFinish);
+    f.b(0,3.47,2.34,4.58,.048,.031,0x5b5147);
+    for(const u of [-2.29,2.29]){
+      f.b(u,3.48,1.16,.09,.22,2.27,edge,metalFinish);
+      f.b(u*.88,3.83,.13,.14,.20,.13,0x695d4c);
+      railBetween(f,u*.88,3.89,.16,u*.88,3.59,2.10,.027,0xb49872);
+    }
+    for(let i=-7;i<=7;i++)f.b(i*.295,3.394,1.17,.047,.047,2.12,0x564c41);
+    for(const u of [-1.33,1.33]){
+      f.b(u,3.365,1.34,.40,.061,.30,0x524d41);
+      f.b(u,3.329,1.34,.32,.023,.23,0xffe3b1,branchLight);
+    }
   }
 
     // Shared artwork for permanent architectural surfaces, cropped in normalized
@@ -2458,7 +2517,14 @@ function collectibleDisplay(f,id,room,stand,positions,options={}){
     panel(center[0],1.84,center[1],width-.6,2.3,f.yaw,shopPanes[shopKind]);
     for(let bay=1;bay<6;bay++)f.b((bay/6-.5)*(width-.6),1.84,.146,.046,2.31,.051,0x81958c);
     f.b(0,3.3,.28,width+.24,.19,.77,0xc2b4a0);
-    if(awning){f.b(0,3.11,.65,width,.22,1.35,acc);for(let u=-width/2+.4;u<width/2-.3;u+=1.45)f.b(u,2.97,1.24,.64,.36,.17,0xfcdfb4);}
+    if(awning){
+      const [x,z]=f.pt(0,0);
+      if(Math.hypot(x,z)<55)canvasAwning(f,width,3.52,1.30,acc);
+      else{
+        f.b(0,3.11,.65,width,.22,1.35,acc);
+        for(let u=-width/2+.4;u<width/2-.3;u+=1.45)f.b(u,2.97,1.24,.64,.36,.17,0xfcdfb4);
+      }
+    }
     f.sign(0,3.98,.12,width-.42,1.1,title,words(title,sub,bg,fg,acc));
     for(const u of [-width*.42,width*.42])f.b(u,1.75,.19,.20,3.23,.28,0xd9d4c1);
     f.b(width*.23,1.49,.175,1.15,2.59,.10,0x839388);
@@ -2808,9 +2874,8 @@ function collectibleDisplay(f,id,room,stand,positions,options={}){
   corner.b(0,.51,.01,4.22,.06,.24,0xe0d0ad);
   for(let i=0;i<2;i++){pane(corner,(i-.5)*2.08,1.83,.025,2.03,2.53);trim(corner,(i-1)*2.08,1.79,.048,.07,2.68,.08);}
   trim(corner,2.08,1.79,.048,.07,2.68,.08);trim(corner,0,2.71,.075,4.21,.043,.09);
-  mart.b(0,3.30,.34,15.75,.23,.84,0xd7bea1);
-  mart.b(0,3.17,.62,15.76,.14,1.3,0xbb6a46);
-  for(let i=0;i<22;i++)mart.b(-7.64+i*.715,3.075,1.257,.38,.18,.083,0xf5d9a5);
+  mart.b(0,3.32,.16,15.75,.17,.32,0xad9f86);
+  canvasAwning(mart,15.72,3.42,1.63,0xa95236);
   mart.b(0,3.82,.052,15.58,.89,.24,0x37604d);
   function marketLivery(c,w,h){
     c.fillStyle='#f5e7c2';c.fillRect(0,0,w,h);
@@ -3875,6 +3940,7 @@ function fitHomeStorage(l,index){
         bank.b(u,2.03,.21,.48,3.76,.69,0xdbcaa9,stoneFinish);bank.b(u,.43,.24,.57,.57,.78,0xb7a485);
         for(const q of [-.13,0,.13])bank.b(u+q,2.17,.558,.033,2.75,.021,0xa99878);
       }
+      bronzeEntryCanopy(bank);
       // Side entrance is recessed in the glazing, with brass pulls and a canopy.
       const door=-.05;
       for(const s of [-1,1]){
@@ -4545,10 +4611,23 @@ function fitHomeStorage(l,index){
     box(dir*1.7,6.34,0,.72,.18,.32,0x66716f);box(dir*1.7,6.23,0,.59,.045,.252,0xffffff,0,lampMat);
   }
   function hydrant(){
-    cyl(0,.23,0,.26,.23,0xac4c36);cyl(0,.57,0,.183,.57,0xc95637);
-    cyl(0,.93,0,.22,.11,0xd96843);append(ellipt,surface,0xbf4a32,0,1.05,0,.215,.17,.215);
-    line(-.3,.60,0,.3,.60,0,.114,0xba452e);line(0,.57,0,0,.57,.28,.105,0xe4ad69);
-    cyl(0,1.19,0,.058,.087,0xc39759);
+    // Cast barrel, flanged bonnet and threaded nozzle caps share the prop pivot.
+    const profile=[[.245,.006],[.255,.04],[.248,.10],[.194,.14],[.18,.26],
+      [.18,.76],[.207,.79],[.216,.825],[.212,.866],[.186,.877],[.174,.93],[.123,.995],[.054,1.02]];
+    const barrel=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),12);
+    append(barrel,surface,0xb84432,0,0,0,1,1,1);barrel.dispose();
+    cyl(0,.833,0,.221,.017,0x843e32);
+    cyl(0,1.046,0,.052,.08,0x9c8769);
+    for(let i=0;i<6;i++){
+      const a=i*TAU/6;cyl(.192*Math.cos(a),.872,.192*Math.sin(a),.022,.036,0x8b7964);
+    }
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1]]){
+      const r=dz?.129:.089;
+      line(.14*dx,.55,.14*dz,.26*dx,.55,.26*dz,r,0xa73d2e);
+      line(.25*dx,.55,.25*dz,.31*dx,.55,.31*dz,r*1.14,0xb1533d);
+      line(.30*dx,.55,.30*dz,.344*dx,.55,.344*dz,r*.85,0x9c4636);
+      line(.34*dx,.55,.34*dz,.37*dx,.55,.37*dz,r*.36,0x978467);
+    }
   }
   function propGeo(builder){
     const temp=new Map();batchTarget=temp;builder();batchTarget=batches;
@@ -4940,9 +5019,22 @@ function fitHomeStorage(l,index){
   bakeRoad(streetMat,15,25,1024);bakeRoad(junctionMat,48,48,2048);bakeRoad(asphaltPlain,8.57,8.57,512);
   function pavementFinish(mat){
     const previous=mat.onBeforeCompile;
-    mat.customProgramCacheKey=()=> 'pv-baked-paving';
+    const road=mat===streetMat||mat===asphaltPlain||mat===junctionMat;
+    mat.customProgramCacheKey=()=>road?'pavement-roughness':'pv-baked-paving';
     mat.onBeforeCompile=function(shader,renderer){
       previous.call(this,shader,renderer);
+      if(road&&mat.isMeshPhongMaterial){
+        shader.fragmentShader=shader.fragmentShader.replace('#include <specularmap_fragment>',`#include <specularmap_fragment>
+          float mineral=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+          specularStrength=.12+.32*smoothstep(.24,.61,mineral);`);
+      }else if(road){
+        // The baked albedo already separates paint, aggregate and dark repairs.
+        // Reuse that sample for the sun lobe instead of a second asphalt lookup.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          float aggregate=dot(diffuseColor.rgb,vec3(.213,.715,.072));
+          float wornPaint=smoothstep(.25,.64,aggregate);
+          roughnessFactor=mix(.66+.22*smoothstep(.032,.15,aggregate),.53,wornPaint);`);
+      }
       shader.uniforms.groundContact={value:cityContact};
       shader.vertexShader='varying vec2 pavingWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\npavingWorld=(modelMatrix*vec4(transformed,1.)).xz;');
