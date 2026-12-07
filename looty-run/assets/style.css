@@ -103,6 +103,10 @@
 @media(prefers-reduced-motion:reduce){#lr-ui *{animation-duration:2s!important;transition:none!important}}
 #lr-ui .lr-objective:has(#lr-jobs:not([hidden])){background:#172a27f5;border-left-color:#e6c176;padding:10px 12px;width:min(282px,100%)}
 #lr-ui .lr-objective:has(#lr-jobs:not([hidden])) .lr-obj-text{display:block;font-size:16px;line-height:1.4;margin-top:4px}
+#lr-store-options{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+#lr-store-options button{font-size:12px;padding:4px 6px;background:#203833;color:#f2f4e8;border:1px solid #80978b}
+#lr-store-options button[aria-pressed=true]{background:#38574a;border-color:#e9c47b;color:#ffe5aa}
+#lr-store-options button:disabled{opacity:.55}
 #lr-ui #lr-jobs{display:grid;gap:5px;margin-top:9px}
 #lr-ui #lr-jobs button{display:flex;align-items:center;gap:9px;background:#253c39;border:1px solid #75908a;padding:7px 10px;text-align:left}
 #lr-ui #lr-jobs button:hover,#lr-ui #lr-jobs button:focus-visible{background:#375b52;border-color:#ffe4a0}

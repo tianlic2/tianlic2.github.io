@@ -1702,11 +1702,11 @@ const marketRoom=city.rooms.find(room=>room.name==='24/7 便利店');
 const marketTill=city.targets.find(t=>t.room===marketRoom.name&&t.type==='store');
 const depositBins=city.targets.filter(t=>t.type==='dropbox');
 const depositValue=1950;
-const storeJob={active:false,back:false,entered:false,reported:false,call:0,wrong:0,taken:false,slot:Math.floor(Math.random()*3),noteUntil:0};
+const storeJob={active:false,plan:null,back:false,entered:false,reported:false,call:0,wrong:0,taken:false,slot:Math.floor(Math.random()*3),noteUntil:0};
 const bagLetter=slot=>'ABC'[slot];
 marketTill.setShift?.(storeJob.slot);
 function endStoreJob(){
-  Object.assign(storeJob,{active:false,back:false,entered:false,reported:false,call:0,wrong:0,taken:false,noteUntil:0});
+  Object.assign(storeJob,{active:false,plan:null,back:false,entered:false,reported:false,call:0,wrong:0,taken:false,noteUntil:0});
 }
 function freshStoreShift(){
   endStoreJob();
@@ -1717,7 +1717,10 @@ function freshStoreShift(){
 function tickStorePosition(){
   if(!storeJob.active)return;
   storeJob.back=marketRoom.inStockroom(P.x,P.z);
-  if(storeJob.back)storeJob.entered=true;
+  if(storeJob.back){
+    storeJob.entered=true;
+    if(!storeJob.plan)storeJob.plan='rear';
+  }
 }
 function startStoreJob(){
   endStoreJob();if(visit.lesson==='store')visit.tillTaken=true;storeJob.active=true;storeJob.noteUntil=time+4.2;
@@ -1742,6 +1745,48 @@ function storeHud(){
   if(!storeJob.active||!onFloor)return null;
   return {showNote:!storeJob.taken&&(time<storeJob.noteUntil||keys.has('KeyV')),letter:bagLetter(storeJob.slot),
     back:storeJob.back,taken:storeJob.taken,reported:storeJob.reported,call:storeJob.call};
+}
+
+function canPlanStore(){
+  return mode==='play'&&P.masked&&!P.vehicle&&storeJob.active&&!storeJob.taken&&city.roomAt(P.x,P.z)===marketRoom;
+}
+function selectStorePlan(plan){
+  if(!canPlanStore()||(plan==='rear'&&lootCap()-P.loot<depositValue))return;
+  storeJob.plan=plan;
+  if(plan==='rear')storeJob.noteUntil=time+4.2;
+  recordVisit();updateHUD();
+}
+function guideStoreExitOrBag(d){
+  const shift=d.shift;
+  if(!shift||!P.masked||P.vehicle||d.jobMenu)return;
+  const roomLeft=lootCap()-P.loot>=depositValue;
+  const leaving=shift.taken||storeJob.plan==='exit'||!roomLeft;
+  const rear=!leaving&&storeJob.plan==='rear';
+  const cash='$'+P.cash.toLocaleString();
+  d.storeChoices=!shift.taken;
+  d.storePlan=storeJob.plan;
+  d.storeRoomLeft=roomLeft;
+  d.radioTitle=visit.lesson==='store'?'便利店交班  ·  2/4':'24/7 便利店';
+  let point=null;
+  if(leaving){
+    d.objective='携带 '+cash+' 离店';
+    const warning=shift.reported?'巡逻车已接警。':!roomLeft&&!shift.taken?'背包放不下整袋营业款。':'';
+    d.radioDetail=warning+(shift.back?'穿过员工门返回卖场。':'出临街店门，再到南部郡界。');
+    point=shift.back?marketRoom.staffDoor:marketRoom.porch;
+    d.markerName=shift.back?'员工门':'临街出口';
+    if(d.key==='V'){d.key='';d.prompt='';}
+  }else if(rear){
+    d.objective='取后仓营业款';
+    d.radioDetail=shift.back?'核对交班条上的袋号，靠近对应封袋后按住 E。':'穿过员工门。进后仓后，店员会开始拨号。';
+    point=shift.back?depositBins.find(bin=>bin.slot===storeJob.slot):marketRoom.staffDoor;
+    d.markerName=shift.back?shift.letter+' 号封袋':'员工门';
+  }else{
+    d.objective='已拿到 '+cash+'，现在走吗？';
+    d.radioDetail='现钞还在包里。进后仓可多拿 $'+depositValue.toLocaleString()+'，店员会报警。';
+    d.markerName='';
+  }
+  d.goalX=point?.x;d.goalZ=point?.z;d.distance=point?dist(P,point):null;
+  d.stockPinned=!!point;d.radioRoute=null;
 }
 
 /* A curbside offer is exclusive to one physical car. The envelope uses the normal
@@ -3588,13 +3633,10 @@ function guideFirstJob(d){
     }else if(shop&&(!visit.tillTaken||!P.cash)){
       guideStoreTill(d);
     }else if(P.cash&&P.masked){
-      if(shop&&city.roomAt(P.x,P.z)===marketRoom){
-        // Keep the stockroom's own contextual prompts available while inside.
-        const key=d.key,prompt=d.prompt;
-        guidedStep(d,2,'带现钞离店，或加拿后仓营业款',marketRoom.porch,'便利店出口','直接从店门撤离；也可查看交班条，去后仓找当天的营业款。',key,prompt);return;
+      if(!d.shift){
+        const near=dist(P,border)<5;
+        guidedStep(d,2,'携款前往南部郡界',border,'郡界出口','沿雷达路线向南，抵达出口后确认出城。',near?'E':'',near?'携款出城':'');
       }
-      const near=dist(P,border)<5;
-      guidedStep(d,2,'携款前往南部郡界',border,'郡界出口','沿雷达路线向南，抵达出口后确认出城。',near?'E':'',near?'携款出城':'');
     }else if(P.cash&&!visit.opened){
       const near=dist(P,bankLobby)<3;
       guidedStep(d,3,'到太平洋银行开户',bankLobby,'银行入口','到银行正门办理开户手续。',near?(P.vehicle?'G':'E'):'',near?(P.vehicle?'下车办理开户':'开立账户'):'');
@@ -3753,7 +3795,7 @@ function hudState(){
     contract,shift,stockPinned:!!stockGoal,bankPinEnabled:bankPinned,bankPinned:!!pinTarget,reserveOffer:offer,objective,distance:goal.a?goal.d:null,muted:account.muted,heading:camYaw,goalX:goal.a?.x,goalZ:goal.a?.z});
 }
 function updateHUD(){
-  const data=hudState();guideFirstJob(data);projectDestination(data);data.ammo=ammoDisplay();
+  const data=hudState();guideFirstJob(data);guideStoreExitOrBag(data);projectDestination(data);data.ammo=ammoDisplay();
   document.getElementById('aim').classList.toggle('hit',fight.hitUntil>time);
   hud.update(data);
   hud.drawMap(city,data,[...officers.filter(o=>o.active),...cars.filter(c=>c.kind==='police'&&!c.disabled&&!jammed(c))],barriers,air);
@@ -3784,6 +3826,7 @@ window.gameAction=function(action){
     else if(canChooseJob()){chooseJob=true;updateHUD();}return;
   }
   if(action.startsWith('lesson-')){selectJob(action.slice(7));return;}
+  if(action==='store-exit'||action==='store-rear'){selectStorePlan(action==='store-rear'?'rear':'exit');return;}
   if(action==='station'){visitKey('KeyP');return;}
   if(action==='bank'){
     if(account.stockRoute){
@@ -3813,6 +3856,9 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'){if(mode==='play')pause();else resume();return;}
   if(mode==='play'&&e.code==='KeyI'){window.gameAction('missions');return;}
   if(mode==='play'&&firstJobMenu()&&['Digit1','Digit2','Digit3'].includes(e.code)){selectJob(jobChoices()[Number(e.code.slice(-1))-1]);return;}
+  if((e.code==='KeyZ'||e.code==='KeyC')&&canPlanStore()){
+    selectStorePlan(e.code==='KeyC'?'rear':'exit');return;
+  }
   if(mode==='play'&&combatInput(e.code)){updateHUD();return;}
   if(mode==='play'&&visitKey(e.code)){updateHUD();return;}
   if(e.code==='KeyB'){window.gameAction('shop');return;}

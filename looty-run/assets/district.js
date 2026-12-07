@@ -2423,6 +2423,7 @@ function collectibleDisplay(f,id,room,stand,positions,options={}){
       setEmpty(open){emptied=open;notes.visible=!open;openDrawer(open?1:0);}
     };
     register.setShift(0);indoorTargets.push(register);
+    retail.staffDoor=spot(f,.82,-4.60);
     retail.inStockroom=(x,z)=>Math.abs(z-18.5)<7.8&&x< -17.08&&x> -20.91;
   }
 
